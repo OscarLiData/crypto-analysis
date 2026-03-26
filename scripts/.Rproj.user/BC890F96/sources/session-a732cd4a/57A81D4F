@@ -1,0 +1,27 @@
+{
+    "id": "57A81D4F",
+    "path": "~/Desktop/PROJET_CRYPTO/scripts/00-pretraitement.R",
+    "project_path": "00-pretraitement.R",
+    "type": "r_source",
+    "hash": "918814218",
+    "contents": "",
+    "dirty": false,
+    "created": 1764426881801.0,
+    "source_on_save": false,
+    "relative_order": 1,
+    "properties": {
+        "tempName": "Untitled1",
+        "source_window_id": "",
+        "Source": "Source",
+        "cursorPosition": "48,28",
+        "scrollLine": "32"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1766354491,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1766354491670,
+    "read_only": false,
+    "read_only_alternatives": []
+}

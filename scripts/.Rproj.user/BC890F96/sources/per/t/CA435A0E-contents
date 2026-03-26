@@ -1,0 +1,344 @@
+# ============================================================
+# Oscar LI - LES CRYPTOMONNAIES
+# Dernière maj : 29 novembre 2025
+# ============================================================
+
+## SOMMAIRE
+# 0. Chargement des packages
+# 1. Prétraitement des données
+#   1.1 Chargement des jeux de données 
+#   1.2 BTC au mois 
+#   1.3 FED mensuel 
+#   1.4 Fusion BTC 
+# 2. Analyse univariée
+#   2.1 Bitcoin
+#   2.2 Taux directeurs (FEDFUNDS)
+#   2.3 Stress financier (FSI)
+#   2.4 Marché actions (S&P 500)
+#   2.5 Dollar (DTWEXBGS)
+
+# ============================================================
+# 0. CHARGEMENT DES PACKAGES
+# ============================================================
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(lubridate)
+library(quantmod)
+library(moments)
+library(zoo)
+library(tseries)
+library(FactoMineR)
+library(factoextra)
+
+# ============================================================
+# 1. PRÉTRAITEMENT DES DONNÉES
+# ============================================================
+
+# ============================================================
+# 1.1 CHARGEMENT DES DONNÉES
+# ============================================================
+
+# -BTC Kaggle
+btc <- read.csv("~/Desktop/PROJET_CRYPTO/data/BTC.csv")
+btc$date <- as.Date(btc$date)
+# Prix du Bitcoin en dollars américains, utilisé pour calculer rendements et volatilité.
+
+# - Or Kaggle
+or <- read.csv("~/Desktop/PROJET_CRYPTO/data/or.csv")
+or$date <- as.Date(or$Date)
+# Prix de l’or en dollars américains (once), utilisé pour calculer rendements et volatilité.
+
+# FEDFUNDS fred
+fed <- read.csv("~/Desktop/PROJET_CRYPTO/data/FEDFUNDS.csv")
+fed <- fed %>% rename(date = observation_date)
+fed$date <- as.Date(fed$date)
+# Taux directeur de la FED (FEDFUNDS) : orientation de la politique monétaire.
+
+# VIX fred
+vix <- read.csv("~/Desktop/PROJET_CRYPTO/data/VIXCLS.csv")
+vix <- vix %>% rename(date = observation_date)
+vix$date <- as.Date(vix$date)
+# VIX : volatilité anticipée du marché actions US, proxy de stress de court terme.
+
+# FSI fred
+fsi <- read.csv("~/Desktop/PROJET_CRYPTO/data/FSI.csv")
+fsi <- fsi %>% rename(date = observation_date)
+fsi$date <- as.Date(fsi$date)
+fsi <- fsi %>% rename(FSI = STLFSI4)
+# FSI : stress macro-financier global (indice composite), positif = stress > moyenne historique.
+
+# Inflation fred 
+inflation <- read.csv("~/Desktop/PROJET_CRYPTO/data/inflation.csv")
+inflation <- inflation %>% rename(date = observation_date)
+inflation$date <- as.Date(inflation$date)
+inflation <- inflation %>% rename(taux_inflation = FPCPITOTLZGUSA)
+# Inflation : taux d’inflation (IPC), variation du niveau général des prix
+# Taux annuel de 2011 à 2024
+
+# S&P500
+GSPC <- getSymbols("^GSPC", src = "yahoo", from = "2000-01-01", auto.assign = FALSE)
+# S&P 500 : proxy de l’appétit pour le risque.
+
+# DXY
+DTWEXBGS <- getSymbols("DTWEXBGS", src = "FRED", auto.assign = FALSE)
+# Dollar index large : force du dollar / conditions financières internationales.
+
+# M2 fred
+m2 <- read.csv("~/Desktop/PROJET_CRYPTO/data/M2SL.csv")
+m2 <- m2 %>% rename(date = observation_date)
+m2$date <- as.Date(m2$date)
+# M2 : proxy de liquidité globale.
+
+# -----------------------
+# 1.2 BTC au mois (pour Excel / graphiques macro)
+# -----------------------
+btc_mois <- btc %>%
+  mutate(date = floor_date(date, "month")) %>%
+  group_by(date) %>%
+  summarise(
+    open  = first(open),
+    high  = max(high, na.rm = TRUE),
+    low   = min(low,  na.rm = TRUE),
+    close = last(close),
+    .groups = "drop"
+  ) %>%
+  arrange(date)
+
+# Export (optionnel)
+# write.csv(btc_mois, "~/Desktop/PROJET_CRYPTO/data/BTC_mois.csv", row.names = FALSE)
+
+# -----------------------
+# 1.3 FED mensuel 
+# -----------------------
+dates_complete <- data.frame(date = seq(min(btc$date), max(btc$date), by = "day"))
+
+fed_jour <- dates_complete %>%
+  left_join(fed, by = "date") %>%
+  tidyr::fill(FEDFUNDS, .direction = "down")
+
+# -----------------------
+# 1.4 Fusion BTC (mois) + FED (mois)
+# -----------------------
+btc_fed_mois <- btc_mois %>%
+  left_join(fed, by = "date") %>%
+  arrange(date)
+
+# Export 
+# write.csv(btc_fed_mois, "~/Desktop/PROJET_CRYPTO/data/BTC_FED.csv", row.names = FALSE)
+
+# ============================================================
+# 2. ANALYSE UNIVARIÉE
+# ============================================================
+
+# ============================================================
+# 2.1 BITCOIN (BTC)
+# ============================================================
+
+# -----------------------
+# 2.1.1 Statistiques descriptives (prix)
+# -----------------------
+stats_btc <- data.frame(
+  Variable = c("open", "high", "low", "close"),
+  Min    = sapply(btc[, c("open","high","low","close")], min, na.rm = TRUE),
+  Q1     = sapply(btc[, c("open","high","low","close")], quantile, 0.25, na.rm = TRUE),
+  Median = sapply(btc[, c("open","high","low","close")], median, na.rm = TRUE),
+  Mean   = sapply(btc[, c("open","high","low","close")], mean, na.rm = TRUE),
+  Q3     = sapply(btc[, c("open","high","low","close")], quantile, 0.75, na.rm = TRUE),
+  Max    = sapply(btc[, c("open","high","low","close")], max, na.rm = TRUE),
+  SD     = sapply(btc[, c("open","high","low","close")], sd, na.rm = TRUE)
+)
+stats_btc
+
+# -----------------------
+# 2.1.2 Distributions (prix)
+# -----------------------
+ggplot(btc, aes(x = close)) +
+  geom_histogram(bins = 40, fill = "blue") +
+  labs(title = "Distribution du prix de clôture – BTC", x = "Prix de clôture", y = "Effectif")
+
+ggplot(btc, aes(x = open)) +
+  geom_histogram(bins = 40, fill = "red") +
+  labs(title = "Distribution du prix d'ouverture – BTC", x = "Prix d'ouverture", y = "Effectif")
+
+ggplot(btc, aes(y = close)) +
+  geom_boxplot(fill = "orange") +
+  labs(title = "BTC – Boxplot du prix de clôture", y = "Prix")
+
+# -----------------------
+# 2.1.3 Série temporelle (prix)
+# -----------------------
+ggplot(btc, aes(x = date, y = close)) +
+  geom_line(color = "blue") +
+  labs(title = "Évolution temporelle du prix de clôture – BTC",
+       x = "Date", y = "Prix de clôture")
+
+# -----------------------
+# 2.1.4 Rendements et volatilité
+# -----------------------
+btc <- btc %>%
+  arrange(date) %>%
+  mutate(
+    ret_btc = c(NA, diff(log(close))),            # rendements log
+    amp_hl  = high - low,                         # amplitude High-Low
+    vol_30  = zoo::rollapply(ret_btc, 30, sd, fill = NA, align = "right")
+  )
+
+ggplot(btc, aes(x = date, y = amp_hl)) +
+  geom_line(color = "red") +
+  labs(title = "Volatilité journalière (High-Low) – BTC", x = "Date", y = "Amplitude")
+
+ggplot(btc, aes(x = ret_btc)) +
+  geom_histogram(bins = 40, color = "black") +
+  labs(title = "Distribution des rendements journaliers – BTC", x = "Rendements log", y = "Effectif")
+
+ggplot(btc, aes(x = date, y = vol_30)) +
+  geom_line(color = "darkgreen") +
+  labs(title = "Volatilité réalisée (écart-type mobile 30j) – BTC", x = "Date", y = "SD des rendements")
+
+# ============================================================
+# 2.2 TAUX (FEDFUNDS)
+# ============================================================
+
+# -----------------------
+# 2.2.1 Statistiques descriptives
+# -----------------------
+summary(fed$FEDFUNDS)
+
+stats_fed <- data.frame(
+  Min    = min(fed$FEDFUNDS, na.rm = TRUE),
+  Q1     = quantile(fed$FEDFUNDS, 0.25, na.rm = TRUE),
+  Median = median(fed$FEDFUNDS, na.rm = TRUE),
+  Mean   = mean(fed$FEDFUNDS, na.rm = TRUE),
+  Q3     = quantile(fed$FEDFUNDS, 0.75, na.rm = TRUE),
+  Max    = max(fed$FEDFUNDS, na.rm = TRUE),
+  SD     = sd(fed$FEDFUNDS, na.rm = TRUE),
+  Var    = var(fed$FEDFUNDS, na.rm = TRUE)
+)
+stats_fed
+
+q_fed <- quantile(
+  fed$FEDFUNDS,
+  probs = c(0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99),
+  na.rm = TRUE
+)
+q_fed
+
+# -----------------------
+# 2.2.2 Visualisations
+# -----------------------
+ggplot(fed, aes(x = FEDFUNDS)) +
+  geom_histogram(aes(y = ..density..), bins = 20) +
+  geom_density() +
+  labs(
+    title = "FEDFUNDS : histogramme + densité",
+    x     = "FEDFUNDS",
+    y     = "Densité"
+  )
+
+ggplot(fed, aes(x = date, y = FEDFUNDS)) +
+  geom_line() +
+  labs(
+    title = "Évolution temporelle du taux des Fed Funds",
+    x     = "Date",
+    y     = "FEDFUNDS"
+  )
+
+# ============================================================
+# 2.3 STRESS FINANCIER (FSI)
+# ============================================================
+
+# -----------------------
+# 2.3.1 Statistiques descriptives
+# -----------------------
+summary(fsi$FSI)
+
+stats_fsi <- data.frame(
+  Min    = min(fsi$FSI, na.rm = TRUE),
+  Q1     = quantile(fsi$FSI, 0.25, na.rm = TRUE),
+  Median = median(fsi$FSI, na.rm = TRUE),
+  Mean   = mean(fsi$FSI, na.rm = TRUE),
+  Q3     = quantile(fsi$FSI, 0.75, na.rm = TRUE),
+  Max    = max(fsi$FSI, na.rm = TRUE),
+  SD     = sd(fsi$FSI, na.rm = TRUE),
+  Var    = var(fsi$FSI, na.rm = TRUE)
+)
+stats_fsi
+
+# -----------------------
+# 2.3.2 Visualisations
+# -----------------------
+ggplot(fsi, aes(x = FSI)) +
+  geom_histogram(aes(y = ..density..), bins = 30) +
+  geom_density() +
+  labs(title = "FSI : histogramme + densité", x = "FSI", y = "Densité")
+
+ggplot(fsi, aes(x = date, y = FSI)) +
+  geom_line() +
+  labs(title = "Évolution temporelle du Financial Stress Index (FSI)", x = "Date", y = "FSI")
+
+# ============================================================
+# 2.4 MARCHÉ ACTIONS (S&P 500)
+# ============================================================
+
+GSPC <- GSPC %>%
+  mutate(ret_sp = c(NA, diff(log(close))),
+         vol_sp_30 = zoo::rollapply(ret_sp, 30, sd, fill = NA, align = "right"))
+
+summary(GSPC$close)
+
+ggplot(GSPC, aes(x = close)) +
+  geom_histogram(bins = 40) +
+  labs(title = "Distribution du S&P 500 (clôture)", x = "Clôture", y = "Effectif")
+
+ggplot(GSPC, aes(x = date, y = close)) +
+  geom_line() +
+  labs(title = "Évolution temporelle du S&P 500", x = "Date", y = "Clôture")
+
+ggplot(GSPC, aes(x = date, y = vol_sp_30)) +
+  geom_line() +
+  labs(title = "Volatilité réalisée (30j) – S&P 500", x = "Date", y = "SD des rendements")
+
+# ============================================================
+# 2.5 DOLLAR (DTWEXBGS)
+# ============================================================
+
+summary(DTWEXBGS$DTWEXBGS)
+
+DTWEXBGS <- DTWEXBGS %>%
+  mutate(ret_dxy = c(NA, diff(log(DTWEXBGS))),
+         vol_dxy_30 = zoo::rollapply(ret_dxy, 30, sd, fill = NA, align = "right"))
+
+ggplot(DTWEXBGS, aes(x = DTWEXBGS)) +
+  geom_histogram(bins = 40) +
+  labs(title = "Distribution du Dollar Index (DTWEXBGS)", x = "DTWEXBGS", y = "Effectif")
+
+ggplot(DTWEXBGS, aes(x = date, y = DTWEXBGS)) +
+  geom_line() +
+  labs(title = "Évolution temporelle du Dollar Index (DTWEXBGS)", x = "Date", y = "DTWEXBGS")
+
+ggplot(DTWEXBGS, aes(x = date, y = vol_dxy_30)) +
+  geom_line() +
+  labs(title = "Volatilité réalisée (30j) – Dollar Index", x = "Date", y = "SD des rendements")
+
+# ============================================================
+# 2.6 OR
+# ============================================================
+
+
+# Structure 
+str(or)
+
+# Couverture temporelle
+summary(or$date)
+
+# Valeurs manquantes
+print(colSums(is.na(or)))
+
+# Aperçu des premières/dernières lignes
+print(head(or, 5))
+print(tail(or, 5))
+
+
+
+

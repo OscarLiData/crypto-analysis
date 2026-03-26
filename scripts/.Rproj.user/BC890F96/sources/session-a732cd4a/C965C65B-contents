@@ -1,0 +1,118 @@
+# En-tête ----
+
+# Desc. : Exemple d'ACP sur le jeu de données bbte
+# M1 SEP, 2025-2026.
+# Date : 2025/11/05
+# Auteur : Philippe REGNAULT
+
+# Préparation session ----
+
+## Chargement des packages requis ----
+
+library(dplyr)
+library(ggplot2)
+library(lubridate)
+library(quantmod)
+library(FactoMineR)
+library(factoextra)
+
+
+## Chargement du jeu de données ----
+
+load(file = "data/bbte.Rdata")
+
+## Préparation des données ----
+bbte %>%
+  mutate(salarie = factor(salarie, levels = c(0,1),
+                          labels = c("Non-salarié", "Salarié")),
+         mention = factor(mention, levels = c("DEF", "AJ", "P", "AB", "B", "TB"),
+                          ordered = TRUE)) %>%
+  identity() -> bbte
+
+# ACP des notes sur données réduites ----
+
+## Réalisation ACP avec FactoMineR ----
+
+# Variables actives : PHYS0101 à METH0103
+# Variable quanti sup : total_points
+# Variables quali sup : salarie, tps_traj, mention 
+bbte %>%
+  filter(resultat != "DEF") %>% # On ne conserve que les étudiants ayant des notes à tous les modules
+  select(salarie, tps_traj, PHYS0101:METH0103, total_pts, mention) %>%
+  PCA(X = ., scale.unit = TRUE,
+      ncp = 9, 
+      quanti.sup = "total_pts", 
+      quali.sup = c("salarie", "tps_traj", "mention"),
+      graph = FALSE) %>%
+  identity() -> res_pca_bbte_scaled
+
+## Tracé des valeurs propres ----
+fviz_eig(res_pca_bbte_scaled)
+# 3 valeurs propres supérieures à 1, la quatrième très proche
+# Tracé des valeurs propres montre une décroissance forte entre vp1 et vp2 puis un plateau et 
+# à nouveau une décroissante forte après vp4.
+# On choisit d'analyser les 4 premiers axes.
+
+
+## Projection des variables ----
+
+### Projection des variables sur le plan principal ----
+fviz_pca_var(X = res_pca_bbte_scaled, axes = c(1,2))
+# Le cercle des corrélations sur le plan principal fait apparaitre :
+# - un effet taille : toutes les variables actives sont positivements corrélées avec le premier axe.
+# - la variable supplémentaire total_pts est très bien représentée dans ce plan (la flèche est très proche du cercle)
+# et très positivement corrélée au premier axe.
+# Ces deux éléments suggèrent que le premier axe oppose les étudiants ayant le moins bien réussi (à gauche) aux étudiants ayant le mieux réussi (à droite).
+#  - Les variables BIOCH0101 et CHIM0101 sont bien représentées dans le plan principal
+# et sont très corrélées entre elles dans le plan principal.
+#  - De même, les variables PHYS0101, METH0102 et METH0103 sont assez bien représentées et corrélées entre elles.
+# - LEs variables ECO0102, GEOL0101 et BAV0101 sont moins bien représentées mais apparaissent corrélées entre elles.
+# - La variable AN0101 est très mal représentée sur ce plan.
+# SUr le second axe, opposition entre les variables ECO, GEOL BAv et BIOCH, CHIM
+
+### Projection des variables sur le plan 3-4 ----
+fviz_pca_var(X = res_pca_bbte_scaled, axes = c(3,4))
+# - Sur l'axe 3, opposition entre les modules PHYS, METHs puis tous les autres hormis l'anglais
+# - L'axe 4 est très corrélé à l'anglais.
+
+## Qualités de représentation des variables ----
+res_pca_bbte_scaled$var$cos2[, 1:4]
+
+## Contributions des variables ----
+res_pca_bbte_scaled$var$contr[,1:4]
+
+# ACP des notes sur données brutes ----
+
+# Variables actives : PHYS0101 à METH0103
+# Variable quanti sup : total_points
+# Variables quali sup : salarie, tps_traj, mention 
+bbte %>%
+  filter(resultat != "DEF") %>% # On ne conserve que les étudiants ayant des notes à tous les modules
+  select(salarie, tps_traj, PHYS0101:METH0103, total_pts, mention) %>%
+  PCA(X = ., scale.unit = FALSE,
+      ncp = 9, 
+      quanti.sup = "total_pts", 
+      quali.sup = c("salarie", "tps_traj", "mention"),
+      graph = FALSE) %>%
+  identity() -> res_pca_bbte_unscaled
+
+## Tracé des valeurs propres ----
+fviz_eig(res_pca_bbte_unscaled)
+
+## Projection des variables ----
+
+### Projection des variables sur le plan principal ----
+fviz_pca_var(X = res_pca_bbte_unscaled, axes = c(1,2))
+
+# Corrélations avec les axes
+res_pca_bbte_unscaled$var$cor
+
+### Projection des variables sur le plan 3-4 ----
+fviz_pca_var(X = res_pca_bbte_unscaled, axes = c(3,4))
+
+## Qualités de représentation des variables ----
+res_pca_bbte_unscaled$var$cos2[, 1:4]
+
+## Contributions des variables ----
+res_pca_bbte_unscaled$var$contr[,1:4]
+

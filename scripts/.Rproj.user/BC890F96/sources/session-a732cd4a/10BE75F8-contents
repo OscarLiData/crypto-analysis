@@ -1,0 +1,62 @@
+# En-tête ----
+
+# Desc. : Script déroulant un exemple d'ACP réalisée avec FactoMineR
+# Date : 23/10/2024
+
+# Préparation session R ----
+
+## Chargement des packages d'analyse de données ----
+library("FactoMineR") # Pour réaliser l'ACP
+library("FactoInvestigate") # Interprétation automatique des résultats de l'ACP avec FactoMineR
+library("Factoshiny") # Outil d'exploration interactive des résultats de l'ACP avec FactoMineR
+library("DataExplorer") # POur des analyses uni et bi-variées rapides
+
+## Chargement du jeu de données utilisé ----
+decathlon <- read.csv2(file = "data/decathlon.csv")
+
+## Préparation des données ----
+orig_names <- names(decathlon)
+new_order <-c(1, 6, 5, 10,
+              2, 4, 8,
+              3, 7, 9, 
+              11)
+new_order_names <- orig_names[new_order]
+decathlon2 <- decathlon[, new_order_names]
+
+# Prévisualisation des données ----
+
+## Affichage de la structure du jeu de données ----
+str(decathlon)
+
+## Résumé univarié succinct ----
+
+# Avec une fonciton de base de R
+summary(decathlon)
+# Avec DataExplorer : génération d'un rapport d'analyse
+create_report(decathlon)
+
+
+# Calcul des matrices de covariance et de corrélation de decathlon
+V <- cov(decathlon) # Matrice des covariances
+R <- cor(decathlon)
+R2 <- cor(decathlon2) # Matrice des corrélations
+corrplot::corrplot(R2, type = "upper", method = "square")
+
+# Réalisation de l'ACP avec FactoMineR ----
+res_pca <- PCA(X = decathlon,
+               ncp = 10,
+               quanti.sup  = 11, # On précise que la variable score n'est pas prise en compte lors de l'ACP
+               scale.unit = TRUE, # On précise qu'on souhaite réaliser une ACP sur données réduites (comportement par défaut)
+               graph = FALSE)
+# On peut représenter le résultat de l'ACP par la suite
+plot.PCA(res_pca, axes = c(1,2), choix = "ind") # Représentation du nuage des individus projeté sur le plan principal
+plot.PCA(res_pca, axes = c(1,2), choix = "var")
+
+# Analye des qualités de représentation des individus
+res_pca$ind$cos2 # Qualités de représentation sur les axes
+apply(res_pca$ind$cos2[, 1:2], 1, sum) # Qualité de représentation sur le plan principal
+
+# Exploration des résultats de l'ACP avec Factoshiny ----
+
+PCAshiny(X = res_pca)
+
