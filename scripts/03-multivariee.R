@@ -1,7 +1,7 @@
-# ============================================================
-# OSCAR LI — LES CRYPTOMONNAIES
-# Dernière maj : 20 décembre 2025
-# ============================================================
+# Oscar LI — Déterminants macrofinanciers du Bitcoin : analyse factorielle et corrélations
+
+# 03. MULTIVARIÉE
+
 
 # Dans cette partie, j’ai réalisé une analyse en composantes principales (ACP) sur l’ensemble 
 # des variables macro-financières du projet afin de résumer l’information contenue dans des séries nombreuses et corrélées.
@@ -51,9 +51,7 @@
 #   4.3 Comparaison des contributions
 # 5. Exports CSV (graphiques du compte-rendu)
 
-# ============================================================
 # 0. PACKAGES
-# ============================================================
 library(dplyr)
 library(ggplot2)
 library(lubridate)
@@ -62,37 +60,38 @@ library(quantmod)
 library(FactoMineR)
 library(factoextra)
 library(corrplot)
+library(here)
 
-# ============================================================
+DATA_DIR <- here::here("data")
+
 # 1. CHARGEMENT DES DONNÉES
-# ============================================================
 
 # Toutes les variables sont quantitatives continues
 
 # - BTC Kaggle
-btc <- read.csv("~/Desktop/PROJET_CRYPTO/data/BTC.csv")
+btc <- read.csv(file.path(DATA_DIR, "BTC.csv"))
 btc$date <- as.Date(btc$date)
 # Prix du Bitcoin en dollars américains, utilisé pour calculer rendements et volatilité.
 
 # - Or Kaggle
-or <- read.csv("~/Desktop/PROJET_CRYPTO/data/or.csv")
+or <- read.csv(file.path(DATA_DIR, "or.csv"))
 or$date <- as.Date(or$Date)
 # Prix de l’or en dollars américains (once), utilisé pour calculer rendements et volatilité.
 
 # FEDFUNDS (FRED)
-fed <- read.csv("~/Desktop/PROJET_CRYPTO/data/FEDFUNDS.csv")
+fed <- read.csv(file.path(DATA_DIR, "FEDFUNDS.csv"))
 fed <- fed %>% rename(date = observation_date)
 fed$date <- as.Date(fed$date)
 # Taux directeur de la FED (FEDFUNDS) : orientation de la politique monétaire.
 
 # VIX (FRED)
-vix <- read.csv("~/Desktop/PROJET_CRYPTO/data/VIXCLS.csv")
+vix <- read.csv(file.path(DATA_DIR, "VIXCLS.csv"))
 vix <- vix %>% rename(date = observation_date)
 vix$date <- as.Date(vix$date)
 # VIX : volatilité anticipée du marché actions US, proxy de stress de court terme.
 
 # FSI (FRED)
-fsi <- read.csv("~/Desktop/PROJET_CRYPTO/data/FSI.csv")
+fsi <- read.csv(file.path(DATA_DIR, "FSI.csv"))
 fsi <- fsi %>% rename(date = observation_date)
 fsi$date <- as.Date(fsi$date)
 fsi <- fsi %>% rename(FSI = STLFSI4)
@@ -100,7 +99,7 @@ fsi <- fsi %>% rename(FSI = STLFSI4)
 # positif = stress > moyenne historique
 
 # Inflation (annuelle, 2011–2024)
-inflation <- read.csv("~/Desktop/PROJET_CRYPTO/data/inflation.csv")
+inflation <- read.csv(file.path(DATA_DIR, "inflation.csv"))
 inflation <- inflation %>% rename(date = observation_date)
 inflation$date <- as.Date(inflation$date)
 inflation <- inflation %>% rename(taux_inflation = FPCPITOTLZGUSA)
@@ -115,18 +114,14 @@ DTWEXBGS <- getSymbols("DTWEXBGS", src = "FRED", auto.assign = FALSE)
 # Dollar index large : force du dollar / conditions financières internationales.
 
 # M2 (FRED)
-m2 <- read.csv("~/Desktop/PROJET_CRYPTO/data/M2SL.csv")
+m2 <- read.csv(file.path(DATA_DIR, "M2SL.csv"))
 m2 <- m2 %>% rename(date = observation_date)
 m2$date <- as.Date(m2$date)
 # M2 : proxy de liquidité globale.
 
-# ============================================================
 # 2. PRÉPARATION DES VARIABLES (fréquence commune + transformations)
-# ============================================================
 
-# ------------------------------------------------------------
 # 2.1 Fonctions utilitaires
-# ------------------------------------------------------------
 
 # Rendement log 
 log_return <- function(p) {
@@ -145,18 +140,14 @@ roll_sd <- function(x, k = 12) {
   stats::filter(x^2, rep(1/k, k), sides = 1) %>% as.numeric() %>% sqrt()
 }
 
-# ------------------------------------------------------------
 # 2.2 Choix méthodologique : fréquence MENSUELLE
-# ------------------------------------------------------------
 
 # Justification :
 # - Variables hétérogènes (quotidien / hebdomadaire / mensuel /annuel)
 # - ACP nécessite une matrice sans trous majeurs
 # - on agrège au mois (fin de mois / moyenne) puis on calcule les rendements etvariations
 
-# ------------------------------------------------------------
 # 2.3 Construction des séries mensuelles
-# ------------------------------------------------------------
 
 # BTC : fin de mois + rendement mensuel
 btc_m <- btc %>%
@@ -253,13 +244,9 @@ infl_m <- data.frame(month = seq(min(btc_m$month, na.rm = TRUE),
   left_join(infl_m, by = "year") %>%
   select(month, infl_annual)
 
-# ============================================================
-# 3. ANALYSE MULTIVARIÉE — ACP (TOUTES variables du projet)
-# ============================================================
+# 3. ANALYSE MULTIVARIÉE — ACP 
 
-# ------------------------------------------------------------
 # 3.1 Construction de la matrice ACP (ACP globale complète)
-# ------------------------------------------------------------
 
 # Variables :
 # - BTC : rendement + volatilité
@@ -273,14 +260,14 @@ infl_m <- data.frame(month = seq(min(btc_m$month, na.rm = TRUE),
 
 df_acp_all <- btc_m %>%
   select(month, btc_return, btc_vol) %>%
-  left_join(or_m    %>% select(month, or_return),    by = "month") %>%
-  left_join(fed_m   %>% select(month, d_fed_rate),   by = "month") %>%
-  left_join(m2_m    %>% select(month, m2_return),    by = "month") %>%
-  left_join(vix_m   %>% select(month, vix_return),   by = "month") %>%
-  left_join(fsi_m   %>% select(month, fsi_level),    by = "month") %>%
+  left_join(or_m    %>% select(month, or_return), by = "month") %>%
+  left_join(fed_m   %>% select(month, d_fed_rate), by = "month") %>%
+  left_join(m2_m    %>% select(month, m2_return), by = "month") %>%
+  left_join(vix_m   %>% select(month, vix_return), by = "month") %>%
+  left_join(fsi_m   %>% select(month, fsi_level), by = "month") %>%
   left_join(sp500_m %>% select(month, sp500_return), by = "month") %>%
-  left_join(dxy_m   %>% select(month, dxy_return),   by = "month") %>%
-  left_join(infl_m  %>% select(month, infl_annual),  by = "month") %>%
+  left_join(dxy_m   %>% select(month, dxy_return), by = "month") %>%
+  left_join(infl_m  %>% select(month, infl_annual), by = "month") %>%
   na.omit()
 
 X_acp_all <- df_acp_all %>%
@@ -293,18 +280,14 @@ X_acp_all <- df_acp_all %>%
     infl_annual
   )
 
-# ------------------------------------------------------------
 # 3.2 Matrices covariance / corrélation
-# ------------------------------------------------------------
 
 V <- cov(X_acp_all)  # Matrice des covariances
 R <- cor(X_acp_all)  # Matrice des corrélations
 
 corrplot::corrplot(R, type = "upper", method = "square", tl.col = "black", tl.srt = 45)
 
-# ------------------------------------------------------------
 # 3.3 ACP globale 
-# ------------------------------------------------------------
 
 res_pca_global <- PCA(
   X = X_acp_all,
@@ -368,9 +351,7 @@ res_pca_global$var$contr[, 1:3]
 #  qualité individus sur le plan 1et 2
 apply(res_pca_global$ind$cos2[, 1:2], 1, sum)
 
-# ------------------------------------------------------------
 # 3.4 ACP par sous-périodes 
-# ------------------------------------------------------------
 
 run_pca_periode <- function(data, start_date, end_date) {
   df_sub <- data %>%
@@ -478,9 +459,7 @@ fviz_pca_var(pca_2023_2024, axes = c(1, 2))
 # En 2018–2019, infl_annual est très contributive sur l’axe 1 (environ 28 %),
 # mais ce résultat doit être interprété avec prudence car l’inflation varie peu et la période est plus courte.
 
-# ------------------------------------------------------------
 # 3.5 Comparaison des contributions 
-# ------------------------------------------------------------
 
 data.frame(
   Variable   = colnames(X_acp_all),

@@ -1,8 +1,6 @@
-# ============================================================
-# Oscar LI — LES CRYPTOMONNAIES
-# Dernière maj : 17 décembre 2025
-# ============================================================
+# Oscar LI — Déterminants macrofinanciers du Bitcoin : analyse factorielle et corrélations
 
+# 02. BIVARIÉE
 
 
 # Le choix de l’analyse bivariée est directement lié à l’objectif du projet,
@@ -95,53 +93,52 @@
 # 5. Exports CSV (graphiques pour compte-rendu)
 
 
-# ============================================================
 # 0. PACKAGES
-# ============================================================
 library(dplyr)
 library(ggplot2)
 library(tidyr)
 library(lubridate)
 library(quantmod)
 library(zoo)
+library(here)
 
-# ============================================================
+DATA_DIR <- here::here("data")
+
 # 1. CHARGEMENT DES DONNÉES
-# ============================================================
 
 # Toutes les variable sont quantitatives continues
 
 # -BTC Kaggle
-btc <- read.csv("~/Desktop/PROJET_CRYPTO/data/BTC.csv")
+btc <- read.csv(file.path(DATA_DIR, "BTC.csv"))
 btc$date <- as.Date(btc$date)
 # Prix du Bitcoin en dollars américains, utilisé pour calculer rendements et volatilité.
 
 # - Or Kaggle
-or <- read.csv("~/Desktop/PROJET_CRYPTO/data/or.csv")
+or <- read.csv(file.path(DATA_DIR, "or.csv"))
 or$date <- as.Date(or$Date)
 # Prix de l’or en dollars américains (once), utilisé pour calculer rendements et volatilité.
 
 # FEDFUNDS fred
-fed <- read.csv("~/Desktop/PROJET_CRYPTO/data/FEDFUNDS.csv")
+fed <- read.csv(file.path(DATA_DIR, "FEDFUNDS.csv"))
 fed <- fed %>% rename(date = observation_date)
 fed$date <- as.Date(fed$date)
 # Taux directeur de la FED (FEDFUNDS) : orientation de la politique monétaire.
 
 # VIX fred
-vix <- read.csv("~/Desktop/PROJET_CRYPTO/data/VIXCLS.csv")
+vix <- read.csv(file.path(DATA_DIR, "VIXCLS.csv"))
 vix <- vix %>% rename(date = observation_date)
 vix$date <- as.Date(vix$date)
 # VIX : volatilité anticipée du marché actions US, proxy de stress de court terme.
 
 # FSI fred
-fsi <- read.csv("~/Desktop/PROJET_CRYPTO/data/FSI.csv")
+fsi <- read.csv(file.path(DATA_DIR, "FSI.csv"))
 fsi <- fsi %>% rename(date = observation_date)
 fsi$date <- as.Date(fsi$date)
 fsi <- fsi %>% rename(FSI = STLFSI4)
 # FSI : stress macro-financier global (indice composite), positif = stress > moyenne historique.
 
 # Inflation fred 
-inflation <- read.csv("~/Desktop/PROJET_CRYPTO/data/inflation.csv")
+inflation <- read.csv(file.path(DATA_DIR, "inflation.csv"))
 inflation <- inflation %>% rename(date = observation_date)
 inflation$date <- as.Date(inflation$date)
 inflation <- inflation %>% rename(taux_inflation = FPCPITOTLZGUSA)
@@ -157,18 +154,14 @@ DTWEXBGS <- getSymbols("DTWEXBGS", src = "FRED", auto.assign = FALSE)
 # Dollar index large : force du dollar / conditions financières internationales.
 
 # M2 fred
-m2 <- read.csv("~/Desktop/PROJET_CRYPTO/data/M2SL.csv")
+m2 <- read.csv(file.path(DATA_DIR, "M2SL.csv"))
 m2 <- m2 %>% rename(date = observation_date)
 m2$date <- as.Date(m2$date)
 # M2 : proxy de liquidité globale.
 
-# ============================================================
 # 2. ANALYSE BIVARIÉE
-# ============================================================
 
-# ------------------------------------------------------------
 # 2.1 Construction des séries mensuelles et rendements
-# ------------------------------------------------------------
 
 # BTC mensuel (close + rendement log)
 btc_mois <- btc %>%
@@ -241,9 +234,7 @@ fsi_mois <- fsi %>%
   summarise(fsi = mean(FSI, na.rm = TRUE), .groups = "drop") %>%
   arrange(date)
 
-# ------------------------------------------------------------
 # 2.2 Dataframes bivariés
-# ------------------------------------------------------------
 
 # Bivarié "macro" (rendements BTC vs facteurs)
 df_biv <- btc_mois %>%
@@ -266,9 +257,7 @@ df_q2 <- btc_mois %>%
   select(date, btc_return, btc_vol, fsi, vix) %>%
   na.omit()
 
-# ============================================================
 # 2.3 Corrélations (macro : BTC vs facteurs)
-# ============================================================
 corr <- sapply(X, function(x) cor(df_biv$btc_return, df_biv[[x]]))
 corr
 
@@ -278,9 +267,7 @@ tests <- lapply(X, function(x) {
 })
 bind_rows(tests)
 
-# ============================================================
 # 2.4 Régressions linéaires simples (macro)
-# ============================================================
 reg <- lapply(X, function(x) {
   m <- lm(as.formula(paste("btc_return ~", x)), data = df_biv)
   s <- summary(m)
@@ -293,9 +280,7 @@ reg <- lapply(X, function(x) {
 })
 bind_rows(reg)
 
-# ============================================================
 # 2.5 Graphiques bivariés (macro)
-# ============================================================
 plot_biv <- function(varx) {
   ggplot(df_biv, aes(x = .data[[varx]], y = btc_return)) +
     geom_point(alpha = 0.5) +
@@ -312,9 +297,7 @@ plot_biv("dxy_return")
 plot_biv("vix_return")
 plot_biv("m2_growth")
 
-# ============================================================
 # 2.6 Variables qualitatives (macro)
-# ============================================================
 df_biv <- df_biv %>%
   mutate(
     regime_fed = case_when(
@@ -330,9 +313,7 @@ df_biv <- df_biv %>%
     regime_sp500 = ifelse(sp500_return > 0, "Marché haussier", "Marché baissier")
   )
 
-# ============================================================
 # 2.7 BTC vs régimes (macro)
-# ============================================================
 ggplot(df_biv, aes(x = regime_fed, y = btc_return)) +
   geom_boxplot() +
   labs(title = "Rendement du Bitcoin selon le régime monétaire",
@@ -345,9 +326,7 @@ ggplot(df_biv, aes(x = regime_vix, y = btc_return)) +
        x = "Régime VIX", y = "btc_return") +
   theme_minimal()
 
-# ============================================================
 # 2.8 Qualitatif et qualitatif (macro)
-# ============================================================
 tab_regimes <- table(df_biv$regime_fed, df_biv$regime_sp500)
 
 mosaicplot(
@@ -360,9 +339,7 @@ mosaicplot(
 
 chisq.test(tab_regimes)
 
-# ============================================================
 # 2.9 Corrélations BTC–FED par cycles (macro)
-# ============================================================
 df_biv_cycles <- df_biv %>%
   mutate(
     cycle = case_when(
@@ -386,9 +363,7 @@ corr_cycles <- df_biv_cycles %>%
 
 print(corr_cycles)
 
-# ============================================================
 # 2.10 QUESTION 2 — STRESS FINANCIER (FSI) & VOLATILITÉ (VIX)
-# ============================================================
 
 # 2.10.1 Corrélations : rendements BTC
 cor.test(df_q2$btc_return, df_q2$fsi, method = "pearson")
@@ -471,9 +446,7 @@ ggplot(df_q2, aes(x = regime_fsi, y = btc_vol)) +
 # lors de phases de stress systémique, tandis que d’autres périodes sont caractérisées par un découplage, voire une relation inverse. 
 # Ces résultats suggèrent que la transmission du stress financier vers le marché des cryptomonnaies est intermittente et dépendante des régimes macro-financiers, plutôt qu’un phénomène structurel stable.
 
-# ============================================================
 # Régression conditionnelle (FSI > 0)
-# ============================================================
 
 df_q2_stress <- df_q2 %>%
   filter(fsi > 0)
@@ -541,17 +514,13 @@ btc_m2_export <- btc_m2 %>%
 
 write.csv(
   btc_m2_export,
-  file = "~/Desktop/PROJET_CRYPTO/data/BTC_M2_liquidite.csv",
+  file = file.path(DATA_DIR, "BTC_M2_liquidite.csv"),
   row.names = FALSE
 )
 
-# ============================================================
 # 2.11 QUESTION 3 — BITCOIN ET INFLATION
-# ============================================================
 
-# ------------------------------------------------------------
 # 2.11.1 Inflation mensuelle
-# ------------------------------------------------------------
 
 # Le dataset est en annuel de base
 
@@ -564,9 +533,7 @@ inflation_mois <- inflation %>%
   ) %>%
   arrange(date)
 
-# ------------------------------------------------------------
 # 2.11.2 BTC mensuel : rendements annualisés
-# ------------------------------------------------------------
 
 btc_inf <- btc_mois %>%
   select(date, btc_return) %>%
@@ -574,17 +541,13 @@ btc_inf <- btc_mois %>%
     btc_ret_ann = btc_return * 12   # annualisation cohérente (mensuel → annuel)
   )
 
-# ------------------------------------------------------------
 # 2.11.3 Fusion BTC – inflation
-# ------------------------------------------------------------
 
 df_inf <- btc_inf %>%
   inner_join(inflation_mois, by = "date") %>%
   na.omit()
 
-# ------------------------------------------------------------
 # 2.11.4 Corrélation BTC – inflation
-# ------------------------------------------------------------
 
 cor.test(
   df_inf$btc_ret_ann,
@@ -605,16 +568,12 @@ cor.test(
 #   et davantage liées à d’autres facteurs.
 
 
-# ------------------------------------------------------------
 # 2.11.5 Régression bivariée
-# ------------------------------------------------------------
 
 m_inf <- lm(btc_ret_ann ~ inflation, data = df_inf)
 summary(m_inf)
 
-# ------------------------------------------------------------
 # 2.11.6 Graphique bivarié
-# ------------------------------------------------------------
 
 ggplot(df_inf, aes(x = inflation, y = btc_ret_ann)) +
   geom_point(alpha = 0.5) +
@@ -641,9 +600,7 @@ ggplot(df_inf, aes(x = inflation, y = btc_ret_ann)) +
 # Conclusion graphique :
 # - Le lien inflation – Bitcoin est faible, instable et non structuré
 
-# ------------------------------------------------------------
 # 2.11.7 Analyse par régimes d’inflation
-# ------------------------------------------------------------
 
 # Création de 3 régimes (faible / moyen / élevé)
 q33 <- quantile(df_inf$inflation, 1/3, na.rm = TRUE)
@@ -718,13 +675,9 @@ ggplot(df_inf, aes(x = regime_inflation, y = btc_ret_ann)) +
 #   instable et non structuré
 
 
-# ============================================================
 # 2.12 QUESTION 3 — OR ET INFLATION 
-# ============================================================
 
-# ------------------------------------------------------------
 # 2.12.1 Inflation mensuelle
-# ------------------------------------------------------------
 
 # Le dataset est en annuel de base
 inflation_mois <- inflation %>%
@@ -736,9 +689,7 @@ inflation_mois <- inflation %>%
   ) %>%
   arrange(date)
 
-# ------------------------------------------------------------
 # 2.12.2 OR mensuel 
-# ------------------------------------------------------------
 
 # Nettoyage des données de l’or :
 # - Renommage des colonnes pour cohérence (date, close_or)
@@ -768,17 +719,13 @@ or_inf <- or_mois %>%
   mutate(or_ret_ann = or_return * 12)
 
 
-# ------------------------------------------------------------
 # 2.12.3 Fusion OR – inflation
-# ------------------------------------------------------------
 
 df_or_inf <- or_inf %>%
   inner_join(inflation_mois, by = "date") %>%
   na.omit()
 
-# ------------------------------------------------------------
 # 2.12.4 Corrélation OR – inflation
-# ------------------------------------------------------------
 
 cor.test(
   df_or_inf$or_ret_ann,
@@ -794,9 +741,7 @@ cor.test(
 # - Attention toutefois à la taille très réduite de l’échantillon
 
 
-# ------------------------------------------------------------
 # 2.12.5 Régression bivariée
-# ------------------------------------------------------------
 
 m_or_inf <- lm(or_ret_ann ~ inflation, data = df_or_inf)
 summary(m_or_inf)
@@ -809,9 +754,7 @@ summary(m_or_inf)
 # - L’or ne réagit pas positivement à l’inflation sur cette période précise
 
 
-# ------------------------------------------------------------
 # 2.12.6 Graphique bivarié
-# ------------------------------------------------------------
 
 ggplot(df_or_inf, aes(x = inflation, y = or_ret_ann)) +
   geom_point(alpha = 0.5) +
@@ -824,9 +767,7 @@ ggplot(df_or_inf, aes(x = inflation, y = or_ret_ann)) +
   theme_minimal()
 
 
-# ------------------------------------------------------------
 # 2.12.7 Analyse par régimes d’inflation
-# ------------------------------------------------------------
 
 q33_or <- quantile(df_or_inf$inflation, 1/3, na.rm = TRUE)
 q66_or <- quantile(df_or_inf$inflation, 2/3, na.rm = TRUE)
@@ -902,17 +843,17 @@ ggplot(df_or_inf, aes(x = regime_inflation, y = or_ret_ann)) +
 
 write.csv(
   fsi_mois %>% select(date, fsi),
-  file = "~/Desktop/PROJET_CRYPTO/data/fsi_temps.csv",
+  file = file.path(DATA_DIR, "fsi_temps.csv"),
   row.names = FALSE
 )
 write.csv(
   btc_vol_mois %>% select(date, btc_vol),
-  file = "~/Desktop/PROJET_CRYPTO/data/btc_vol_temps.csv",
+  file = file.path(DATA_DIR, "btc_vol_temps.csv"),
   row.names = FALSE
 )
 write.csv(
   btc_vol_mois %>% select(btc_vol),
-  file = "~/Desktop/PROJET_CRYPTO/data/btc_vol_distribution.csv",
+  file = file.path(DATA_DIR, "btc_vol_distribution.csv"),
   row.names = FALSE
 )
 btc_vol_regime_fsi <- df_q2 %>%
@@ -921,7 +862,7 @@ btc_vol_regime_fsi <- df_q2 %>%
 
 write.csv(
   btc_vol_regime_fsi,
-  file = "~/Desktop/PROJET_CRYPTO/data/btc_vol_par_stress.csv",
+  file = file.path(DATA_DIR, "btc_vol_par_stress.csv"),
   row.names = FALSE
 )
 btc_vol_vix_stress <- df_q2 %>%
@@ -934,7 +875,7 @@ btc_vol_vix_stress <- df_q2 %>%
 
 write.csv(
   btc_vol_vix_stress,
-  file = "~/Desktop/PROJET_CRYPTO/data/btc_vol_vs_vix_stress.csv",
+  file = file.path(DATA_DIR, "btc_vol_vs_vix_stress.csv"),
   row.names = FALSE
 )
 
@@ -944,7 +885,7 @@ sp500_vol <- sp500_mois %>%
 
 write.csv(
   sp500_vol,
-  file = "~/Desktop/PROJET_CRYPTO/data/sp500_vol.csv",
+  file = file.path(DATA_DIR, "sp500_vol.csv"),
   row.names = FALSE
 )
 
@@ -960,7 +901,7 @@ btc_infl_scatter <- df_inf %>%
 btc
 write.csv(
   btc_infl_scatter,
-  "~/Desktop/PROJET_CRYPTO/data/nuage_bitcoin_inflation.csv",
+  file.path(DATA_DIR, "nuage_bitcoin_inflation.csv"),
   row.names = FALSE
 )
 
@@ -970,7 +911,7 @@ nuage_or_inflation <- df_or_inf %>%
 
 write.csv(
   nuage_or_inflation,
-  "~/Desktop/PROJET_CRYPTO/data/nuage_or_inflation.csv",
+  file.path(DATA_DIR, "nuage_or_inflation.csv"),
   row.names = FALSE
 )
 
@@ -1003,7 +944,7 @@ ggplot(crypto_region, aes(x = region, y = adoption_growth, fill = region)) +
 # Export CSV
 write.csv(
   crypto_region,
-  "~/Desktop/PROJET_CRYPTO/data/adoption_crypto_par_region.csv",
+  file.path(DATA_DIR, "adoption_crypto_par_region.csv"),
   row.names = FALSE
 )
 

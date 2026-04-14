@@ -1,93 +1,83 @@
-# sep702-projet-g07
+# Bitcoin sous contrainte macro : ACP, corrélations et régimes de marché
 
+Analyse statistique des déterminants macrofinanciers du Bitcoin sur la période 2010–2025.
+Le projet étudie trois canaux d'influence : politique monétaire/liquidité, stress financier, et inflation.
 
+---
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Structure du projet
 
 ```
-cd existing_repo
-git remote add origin https://gitlab-mi.univ-reims.fr/li0039/sep702-projet-g07.git
-git branch -M main
-git push -uf origin main
+crypto-analysis/
+├── data/
+│   ├── BTC.csv # Prix journaliers Bitcoin (Kaggle, 2010–2025)
+│   ├── FEDFUNDS.csv # Taux directeur de la Fed (FRED)
+│   ├── FSI.csv  # Financial Stress Index – St. Louis Fed (STLFSI4)
+│   ├── VIXCLS.csv # Indice de volatilité VIX (CBOE)
+│   ├── M2SL.csv # Masse monétaire M2 (FRED)
+│   ├── inflation.csv # Inflation annuelle
+│   ├── or.csv # Prix de l'or
+│   └── exports_csv/ # CSV exportés pour les graphiques du rapport
+├── scripts/
+│   ├── 00-pretraitement.R # Chargement, nettoyage, harmonisation à la fréquence mensuelle
+│   ├── 01-univariee.R  # Analyse univariée de chaque série
+│   ├── 02-bivariee.R   # Corrélations, régressions simples, analyse par régimes
+│   └── 03-multivariee.R  # ACP globale et par sous-périodes
+└── Oscar Li - Les cryptomonnaies - Synthèse.pdf
 ```
 
-## Integrate with your tools
+---
 
-- [ ] [Set up project integrations](https://gitlab-mi.univ-reims.fr/li0039/sep702-projet-g07/-/settings/integrations)
+## Méthodologie
 
-## Collaborate with your team
+**Prétraitement**
+Toutes les séries sont harmonisées à la fréquence mensuelle. Les actifs financiers (BTC, S&P 500, or) sont transformés en rendements logarithmiques (log Pt/Pt−1). Les variables macro utilisent des transformations adaptées : variation du taux directeur, croissance logarithmique de M2. La volatilité du Bitcoin est calculée comme l'écart-type des rendements journaliers au sein de chaque mois.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+**Analyse bivariée**
+Corrélations de Pearson et régressions MCO entre le Bitcoin et chaque facteur macrofinancier. Construction de régimes qualitatifs (phases de resserrement/détente monétaire, stress élevé/faible) pour des analyses par boxplots et corrélations conditionnelles.
 
-## Test and Deploy
+**Analyse multivariée (ACP)**
+ACP sur variables centrées-réduites. Analyse des valeurs propres, charges factorielles, contributions et cos². L'ACP est répétée sur trois sous-périodes distinctes pour évaluer la stabilité des structures factorielles :
+- 2018–2019 : resserrement monétaire
+- 2020–2021 : QE massif (COVID)
+- 2023–2024 : taux élevés / anticipations de pivot
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Données sources
 
-***
+| Variable | Source | Fréquence brute |
+|---|---|---|
+| Bitcoin (OHLCV) | Kaggle | Journalière |
+| Fed Funds Rate | FRED | Mensuelle |
+| Financial Stress Index | FRED (STLFSI4) | Hebdomadaire |
+| VIX | CBOE via FRED | Journalière |
+| M2 | FRED | Mensuelle |
+| Inflation | — | Annuelle |
+| Or | — | Journalière |
 
-# Editing this README
+---
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Reproductibilité
 
-## Suggestions for a good README
+**Prérequis R :** `dplyr`, `tidyverse`, `ggplot2`, `lubridate`, `FactoMineR`, `factoextra`, `quantmod`
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```r
+install.packages(c("dplyr", "tidyverse", "ggplot2", "lubridate",
+                   "FactoMineR", "factoextra", "quantmod"))
+```
 
-## Name
-Choose a self-explaining name for your project.
+Exécuter les scripts dans l'ordre depuis la racine du projet :
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```r
+source("scripts/00-pretraitement.R")
+source("scripts/01-univariee.R")
+source("scripts/02-bivariee.R")
+source("scripts/03-multivariee.R")
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+---
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Auteur
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Oscar Li 

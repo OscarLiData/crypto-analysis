@@ -1,7 +1,7 @@
-# ============================================================
-# Oscar LI - LES CRYPTOMONNAIES
-# Dernière maj : 29 novembre 2025
-# ============================================================
+# Oscar LI — Déterminants macrofinanciers du Bitcoin : analyse factorielle et corrélations
+
+# 01. UNIVARIÉE
+
 
 ## SOMMAIRE
 # 0. Chargement des packages
@@ -34,9 +34,7 @@
 # 5. Exports CSV (graphiques du compte-rendu)
 
 
-# ============================================================
 # 0. CHARGEMENT DES PACKAGES
-# ============================================================
 library(dplyr)
 library(tidyr)
 library(ggplot2)
@@ -47,6 +45,9 @@ library(zoo)
 library(tseries)
 library(FactoMineR)
 library(factoextra)
+library(here)
+
+DATA_DIR <- here::here("data")
 
 # Je charge ici les librairies dont j’ai besoin :
 # - dplyr/tidyr : manipulation de données
@@ -58,41 +59,37 @@ library(factoextra)
 # - FactoMineR/factoextra : ACP + visu
 
 
-# ============================================================
 # 1. PRÉTRAITEMENT DES DONNÉES
-# ============================================================
 
-# ============================================================
 # 1.1 CHARGEMENT DES DONNÉES
-# ============================================================
 
 # -BTC Kaggle
-btc <- read.csv("~/Desktop/PROJET_CRYPTO/data/BTC.csv")
+btc <- read.csv(file.path(DATA_DIR, "BTC.csv"))
 btc$date <- as.Date(btc$date)
 # Dataset Bitcoin (Kaggle) : on passe la date au bon format pour pouvoir trier/joindre proprement.
 # La variable "close" me servira ensuite pour les rendements (log-returns) et la volatilité réalisée.
 
 # - Or Kaggle
-or <- read.csv("~/Desktop/PROJET_CRYPTO/data/or.csv")
+or <- read.csv(file.path(DATA_DIR, "or.csv"))
 or$date <- as.Date(or$Date)
 # Dataset Or (Kaggle) : même logique, conversion de la date.
 # Ici je garde l’or surtout pour comparaison "valeur refuge" / proxy alternatif.
 
 # FEDFUNDS fred
-fed <- read.csv("~/Desktop/PROJET_CRYPTO/data/FEDFUNDS.csv")
+fed <- read.csv(file.path(DATA_DIR, "FEDFUNDS.csv"))
 fed <- fed %>% rename(date = observation_date)
 fed$date <- as.Date(fed$date)
 # FEDFUNDS (FRED) : taux directeur de la FED.
 # Je renomme la colonne date pour avoir le même nom partout -> plus simple pour les jointures.
 
 # VIX fred
-vix <- read.csv("~/Desktop/PROJET_CRYPTO/data/VIXCLS.csv")
+vix <- read.csv(file.path(DATA_DIR, "VIXCLS.csv"))
 vix <- vix %>% rename(date = observation_date)
 vix$date <- as.Date(vix$date)
 # VIX (FRED) : volatilité implicite du S&P 500, proxy de stress de court terme / risk-off.
 
 # FSI fred
-fsi <- read.csv("~/Desktop/PROJET_CRYPTO/data/FSI.csv")
+fsi <- read.csv(file.path(DATA_DIR, "FSI.csv"))
 fsi <- fsi %>% rename(date = observation_date)
 fsi$date <- as.Date(fsi$date)
 fsi <- fsi %>% rename(FSI = STLFSI4)
@@ -101,7 +98,7 @@ fsi <- fsi %>% rename(FSI = STLFSI4)
 # mais avec des pics très marqués (max > 5), donc distribution asymétrique à droite.
 
 # Inflation fred 
-inflation <- read.csv("~/Desktop/PROJET_CRYPTO/data/inflation.csv")
+inflation <- read.csv(file.path(DATA_DIR, "inflation.csv"))
 inflation <- inflation %>% rename(date = observation_date)
 inflation$date <- as.Date(inflation$date)
 inflation <- inflation %>% rename(taux_inflation = FPCPITOTLZGUSA)
@@ -119,16 +116,14 @@ DTWEXBGS <- getSymbols("DTWEXBGS", src = "FRED", auto.assign = FALSE)
 # Utile pour la transmission internationale / conditions financières globales.
 
 # M2 fred
-m2 <- read.csv("~/Desktop/PROJET_CRYPTO/data/M2SL.csv")
+m2 <- read.csv(file.path(DATA_DIR, "M2SL.csv"))
 m2 <- m2 %>% rename(date = observation_date)
 m2$date <- as.Date(m2$date)
 # M2 : proxy de liquidité.
 # Dans la logique du projet : politique monétaire -> liquidité -> actifs risqués (dont crypto).
 
 
-# -----------------------
 # 1.2 BTC au mois (pour Excel / graphiques macro)
-# -----------------------
 btc_mois <- btc %>%
   mutate(date = floor_date(date, "month")) %>%
   group_by(date) %>%
@@ -147,12 +142,10 @@ btc_mois <- btc %>%
 # Ça me sert pour comparer plus facilement avec les variables macro souvent mensuelles.
 
 # Export (optionnel)
-# write.csv(btc_mois, "~/Desktop/PROJET_CRYPTO/data/BTC_mois.csv", row.names = FALSE)
+# write.csv(btc_mois, file.path(DATA_DIR, "BTC_mois.csv"), row.names = FALSE)
 
 
-# -----------------------
 # 1.3 FED mensuel
-# -----------------------
 dates_complete <- data.frame(date = seq(min(btc$date), max(btc$date), by = "day"))
 # Je crée une grille journalière complète sur toute la période BTC.
 # Objectif : pouvoir "propager" le FEDFUNDS sur tous les jours (les séries FRED sont souvent mensuelles/irrégulières).
@@ -164,9 +157,7 @@ fed_jour <- dates_complete %>%
 # Interprétation simple : entre deux dates d’observation, je considère le taux constant.
 
 
-# -----------------------
 # 1.4 Fusion BTC (mois) + FED (mois)
-# -----------------------
 btc_fed_mois <- btc_mois %>%
   left_join(fed, by = "date") %>%
   arrange(date)
@@ -174,20 +165,14 @@ btc_fed_mois <- btc_mois %>%
 # C’est un dataset "macro-friendly" pour Excel ou pour des graphiques propres.
 
 # Export 
-# write.csv(btc_fed_mois, "~/Desktop/PROJET_CRYPTO/data/BTC_FED.csv", row.names = FALSE)
+# write.csv(btc_fed_mois, file.path(DATA_DIR, "BTC_FED.csv"), row.names = FALSE)
 
 
-# ============================================================
 # 2. ANALYSE UNIVARIÉE
-# ============================================================
 
-# ============================================================
 # 2.1 BITCOIN (BTC)
-# ============================================================
 
-# -----------------------
 # 2.1.1 Statistiques descriptives (prix)
-# -----------------------
 stats_btc <- data.frame(
   Variable = c("open", "high", "low", "close"),
   Min    = sapply(btc[, c("open","high","low","close")], min, na.rm = TRUE),
@@ -204,9 +189,7 @@ stats_btc
 # - Min très proche de 0 (période early), et Max > 125k : distribution très asymétrique (queue à droite)
 # - Median (~ 5k) << Mean (~ 18.5k) : confirme l’asymétrie (quelques années très hautes tirent la moyenne)
 
-# -----------------------
 # 2.1.2 Distributions (prix)
-# -----------------------
 ggplot(btc, aes(x = close)) +
   geom_histogram(bins = 40, fill = "blue") +
   labs(title = "Distribution du prix de clôture – BTC", x = "Prix de clôture", y = "Effectif")
@@ -222,18 +205,14 @@ ggplot(btc, aes(y = close)) +
   labs(title = "BTC – Boxplot du prix de clôture", y = "Prix")
 # Boxplot : permet de visualiser rapidement les outliers / la dissymétrie.
 
-# -----------------------
 # 2.1.3 Série temporelle (prix)
-# -----------------------
 ggplot(btc, aes(x = date, y = close)) +
   geom_line(color = "blue") +
   labs(title = "Évolution temporelle du prix de clôture – BTC",
        x = "Date", y = "Prix de clôture")
 # Série temporelle : je visualise les cycles (bull/bear), et je repère les grandes phases de hausse/volatilité.
 
-# -----------------------
 # 2.1.4 Rendements et volatilité
-# -----------------------
 btc <- btc %>%
   arrange(date) %>%
   mutate(
@@ -264,13 +243,9 @@ ggplot(btc, aes(x = date, y = vol_30)) +
 # vol_30 : je repère les phases de turbulence, et je pourrai comparer avec VIX/FSI ensuite.
 
 
-# ============================================================
 # 2.2 TAUX (FEDFUNDS)
-# ============================================================
 
-# -----------------------
 # 2.2.1 Statistiques descriptives
-# -----------------------
 summary(fed$FEDFUNDS)
 # Résumé : Min = 0.05, Q1 = 0.10, Médiane = 0.36, Moyenne ~ 1.44, Max = 5.33.
 # Donc on a beaucoup de périodes de taux très bas (proche de 0),
@@ -299,9 +274,7 @@ q_fed
 # - 25% = 0.10 et médiane = 0.36 -> taux souvent bas
 # - 95% et 99% = 5.33 -> la partie haute est très concentrée sur le max (plateau sur la borne haute)
 
-# -----------------------
 # 2.2.2 Visualisations
-# -----------------------
 ggplot(fed, aes(x = FEDFUNDS)) +
   geom_histogram(aes(y = ..density..), bins = 20) +
   geom_density() +
@@ -322,13 +295,9 @@ ggplot(fed, aes(x = date, y = FEDFUNDS)) +
 # Série temporelle : j’identifie les phases de resserrement / assouplissement, utiles pour les analyses bivariées.
 
 
-# ============================================================
 # 2.3 STRESS FINANCIER (FSI)
-# ============================================================
 
-# -----------------------
 # 2.3.1 Statistiques descriptives
-# -----------------------
 summary(fsi$FSI)
 # Résumé : médiane ~ -0.36, moyenne ~ -0.25, max ~ 5.64.
 # Donc l’indice est le plus souvent négatif (stress faible),
@@ -347,9 +316,7 @@ stats_fsi <- data.frame(
 stats_fsi
 # SD ~ 0.57 : variabilité modérée en régime normal, mais la présence de pics impose de regarder la série temporelle.
 
-# -----------------------
 # 2.3.2 Visualisations
-# -----------------------
 ggplot(fsi, aes(x = FSI)) +
   geom_histogram(aes(y = ..density..), bins = 30) +
   geom_density() +
@@ -362,9 +329,7 @@ ggplot(fsi, aes(x = date, y = FSI)) +
 # Série temporelle FSI : je repère les périodes de crise / stress, à comparer ensuite avec BTC (rendements/volatilité).
 
 
-# ============================================================
 # 2.4 MARCHÉ ACTIONS (S&P 500)
-# ============================================================
 
 GSPC <- GSPC %>%
   mutate(ret_sp = c(NA, diff(log(close))),
@@ -392,9 +357,7 @@ ggplot(GSPC, aes(x = date, y = vol_sp_30)) +
 # Volatilité 30j : proxy de stress actions (à mettre en parallèle avec VIX et avec la volatilité BTC).
 
 
-# ============================================================
 # 2.5 DOLLAR (DTWEXBGS)
-# ============================================================
 
 summary(DTWEXBGS$DTWEXBGS)
 # Résumé du dollar index (large) : je vérifie la plage de valeurs + éventuelles ruptures.
@@ -421,9 +384,7 @@ ggplot(DTWEXBGS, aes(x = date, y = vol_dxy_30)) +
 # Volatilité dollar : je regarde si les périodes de turbulence FX coïncident avec le stress crypto.
 
 
-# ============================================================
 # 2.6 OR
-# ============================================================
 
 # Structure 
 str(or)

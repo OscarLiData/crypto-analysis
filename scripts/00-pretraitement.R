@@ -1,7 +1,7 @@
-# ============================================================
-# Oscar LI - LES CRYPTOMONNAIES
-# Dernière maj : 29 novembre 2025
-# ============================================================
+# Oscar LI — Déterminants macrofinanciers du Bitcoin : analyse factorielle et corrélations
+
+# 00. PRÉTRAITEMENT DES DONNÉ
+
 
 ## SOMMAIRE
 # 0. Chargement des packages
@@ -41,86 +41,55 @@ library(FactoMineR)
 library(factoextra)
 library(tidyverse)
 library(lubridate)
-# Je charge les libs principales : manipulation (dplyr/tidyverse), plots (ggplot2),
+# Je charge les librairies principales : manipulation (dplyr/tidyverse), plots (ggplot2),
 # ACP (FactoMineR/factoextra) et gestion des dates (lubridate).
 
 
-## SOMMAIRE
-# 0. Chargement des packages
-# 1. Prétraitement des données
-#   1.1 Chargement des jeux de données
-#   1.2 BTC au mois
-#   1.3 FED mensuel
-#   1.4 Fusion BTC
-# 2. Analyse univariée
-#   2.1 Bitcoin
-#   2.2 Taux directeurs (FEDFUNDS)
-#   2.3 Stress financier (FSI)
-#   2.4 Marché actions (S&P 500)
-#   2.5 Dollar (DTWEXBGS)
-# 3. Analyse bivariée
-#   3.1 Construction des dataframes bivariés
-#   3.2 Corrélations (BTC vs facteurs)
-#   3.3 Tests de corrélation (p-value)
-#   3.4 Régressions linéaires simples
-#   3.5 Graphiques 
-#   3.6 Variables qualitatives 
-#   3.7 BTC vs régimes (boxplots)
-#   3.8 Régime FED vs phase actions 
-#   3.9 Corrélations par cycles
-#   3.10 Focus stress : FSI/VIX vs volatilité BTC 
-# 4. Analyse multivariée
-#   4.1 ACP globale
-#   4.2 ACP par sous-périodes
-#   4.3 Comparaison des contributions
-# 5. Exports CSV (graphiques du compte-rendu)
-
-#--------------------------------
 # 0. PRÉTRAITEMENT DES DONNÉES 
-#--------------------------------
 
 library(dplyr)
 library(tidyr)
 library(lubridate)
 library(quantmod)
+library(here)
+
+DATA_DIR <- here::here("data")
 # Deuxième bloc de packages : ici c’est surtout pour le prétraitement (tidyr) et
 # la récupération de séries financières (quantmod). (Oui il y a des doublons, mais ça ne gêne pas.)
 
-# ============================================================
 # 1. CHARGEMENT DES DONNÉES
-# ============================================================
 
 # Toutes les variable sont quantitatives continues
 # Je pars sur l’idée que tout est numérique (prix, indices, taux, agrégats) avant de créer des variables
 # qualitatives plus tard (régimes, phases, etc.).
 
 # -BTC Kaggle
-btc <- read.csv("~/Desktop/PROJET_CRYPTO/data/BTC.csv")
+btc <- read.csv(file.path(DATA_DIR, "BTC.csv"))
 btc$date <- as.Date(btc$date)
 # Bitcoin : données journalières.
 # Je convertis la date tout de suite pour pouvoir regrouper au mois et faire les jointures.
 
 # - Or Kaggle
-or <- read.csv("~/Desktop/PROJET_CRYPTO/data/or.csv")
+or <- read.csv(file.path(DATA_DIR, "or.csv"))
 or$date <- as.Date(or$Date)
 # Or : même logique, conversion de la date.
 # L’objectif sera surtout de comparer (au moins en descriptif) avec BTC.
 
 # FEDFUNDS fred
-fed <- read.csv("~/Desktop/PROJET_CRYPTO/data/FEDFUNDS.csv")
+fed <- read.csv(file.path(DATA_DIR, "FEDFUNDS.csv"))
 fed <- fed %>% rename(date = observation_date)
 fed$date <- as.Date(fed$date)
 # FEDFUNDS : taux directeur.
 # Je renomme observation_date en date pour homogénéiser toutes les séries.
 
 # VIX fred
-vix <- read.csv("~/Desktop/PROJET_CRYPTO/data/VIXCLS.csv")
+vix <- read.csv(file.path(DATA_DIR, "VIXCLS.csv"))
 vix <- vix %>% rename(date = observation_date)
 vix$date <- as.Date(vix$date)
 # VIX : proxy de stress court terme (volatilité anticipée du S&P500).
 
 # FSI fred
-fsi <- read.csv("~/Desktop/PROJET_CRYPTO/data/FSI.csv")
+fsi <- read.csv(file.path(DATA_DIR, "FSI.csv"))
 fsi <- fsi %>% rename(date = observation_date)
 fsi$date <- as.Date(fsi$date)
 fsi <- fsi %>% rename(FSI = STLFSI4)
@@ -128,7 +97,7 @@ fsi <- fsi %>% rename(FSI = STLFSI4)
 # Dans mes résultats précédents, la moyenne est négative mais il y a des pics extrêmes (queue à droite).
 
 # Inflation fred 
-inflation <- read.csv("~/Desktop/PROJET_CRYPTO/data/inflation.csv")
+inflation <- read.csv(file.path(DATA_DIR, "inflation.csv"))
 inflation <- inflation %>% rename(date = observation_date)
 inflation$date <- as.Date(inflation$date)
 inflation <- inflation %>% rename(taux_inflation = FPCPITOTLZGUSA)
@@ -146,15 +115,13 @@ DTWEXBGS <- getSymbols("DTWEXBGS", src = "FRED", auto.assign = FALSE)
 # Même remarque : c’est souvent un objet xts aussi.
 
 # M2 fred
-m2 <- read.csv("~/Desktop/PROJET_CRYPTO/data/M2SL.csv")
+m2 <- read.csv(file.path(DATA_DIR, "M2SL.csv"))
 m2 <- m2 %>% rename(date = observation_date)
 m2$date <- as.Date(m2$date)
 # M2 : proxy de liquidité globale (dans l’idée : liquidité -> actifs risqués/crypto).
 
 
-# ------------------------------------------------------------
 # Construction des séries mensuelles et rendements
-# ------------------------------------------------------------
 # Ici je mets toutes les séries à une fréquence mensuelle (plus cohérent avec la macro),
 # et je construis des rendements/croissances pour comparer les dynamiques.
 
